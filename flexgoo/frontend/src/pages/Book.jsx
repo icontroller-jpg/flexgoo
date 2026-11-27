@@ -175,6 +175,13 @@ export default function Book() {
           )}
         </div>
       </div>
+
+      <p
+        className="muted powered"
+        style={{ marginTop: 24, textAlign: 'center', fontSize: '0.85rem' }}
+      >
+        Powered by <strong>Panobudika Financials</strong>
+      </p>
     </section>
   )
 }
