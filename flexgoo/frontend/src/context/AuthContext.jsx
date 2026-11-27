@@ -30,7 +30,7 @@ export function AuthProvider({ children }) {
 
   // Everyone else: Google. The server decides the role for new accounts.
   async function googleLogin(credential, chosen) {
-    const data = await api.post('auth/google/', { credential, intent: chosen }, { auth: false })
+    const data = await api.post('/auth/google/', { credential, intent: chosen }, { auth: false })
 
     session.set(data)
     setUser(data.user)
@@ -40,7 +40,7 @@ export function AuthProvider({ children }) {
 
   // Re-reads the account from the server (used while a rider waits for approval)
   const refreshUser = useCallback(async () => {
-    const fresh = await api.get('/api/auth/me/')
+    const fresh = await api.get('auth/me/')
     session.setUser(fresh)
     setUser(fresh)
     return fresh
