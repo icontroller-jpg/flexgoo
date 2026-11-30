@@ -19,7 +19,7 @@ export default function App() {
         <Route path="track/:code" element={<Track />} />
         <Route path="parcels" element={<ProtectedRoute role="customer"><MyParcels /></ProtectedRoute>} />
         <Route path="rider" element={<ProtectedRoute role="rider"><RiderGate><Rider /></RiderGate></ProtectedRoute>} />
-        <Route path="admin" element={<Admin />} />
+        <Route path="admin" element={<ProtectedRoute role="admin"><Admin /></ProtectedRoute>} />
         <Route path="*" element={<Navigate to="/" replace />} />
       </Route>
     </Routes>
