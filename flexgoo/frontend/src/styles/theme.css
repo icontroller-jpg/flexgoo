@@ -562,3 +562,86 @@ tbody tr:hover { background: var(--soft); }
 @media (prefers-reduced-motion: reduce) {
   .prog .track div, .drawer, .toast, .flexgoo-sidebar, .flexgoo-main { transition: none; }
 }
+
+
+/* Service page refinements */
+.service-intro {
+  margin-bottom: 30px;
+}
+
+.service-intro h1 {
+  margin-top: 8px;
+  font-size: clamp(26px, 4vw, 34px);
+}
+
+.service-section {
+  margin-top: 32px;
+}
+
+.service-section > h2 {
+  margin-bottom: 14px;
+}
+
+.service-section .businesses {
+  margin-top: 16px;
+}
+
+.businesses .business-card {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 94px;
+  padding: 14px;
+  color: var(--ink);
+  text-decoration: none;
+  transition: border-color 0.2s, transform 0.2s;
+}
+
+.businesses .business-card:hover {
+  border-color: var(--lime);
+  transform: translateY(-2px);
+}
+
+.businesses .business-card .shop-logo {
+  margin: 0;
+}
+
+.business-info {
+  min-width: 0;
+  flex: 1;
+}
+
+.business-info strong {
+  display: block;
+  font-size: 14px;
+}
+
+.business-arrow {
+  color: var(--lime-d);
+  font-size: 20px;
+}
+
+.service-items {
+  gap: 10px;
+}
+
+.service-steps h3 {
+  margin: 12px 0 4px;
+  font-size: 16px;
+}
+
+.service-cta {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 8px;
+  margin-top: 32px;
+}
+
+.service-cta h2 {
+  margin: 0;
+}
+
+.service-cta p {
+  margin: 0 0 8px;
+}

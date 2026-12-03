@@ -1,104 +1,96 @@
-import { useState } from 'react'
+
 import { Link, Navigate, useParams } from 'react-router-dom'
 import ShopLogo from '../components/ShopLogo.jsx'
 import { services } from '../api/services.js'
 
-const money = cents => `$${(cents / 100).toFixed(2)}`
+export default function ServicePage() {
+  const { slug } = useParams()
+  const service = services.find(item => item.slug === slug)
 
-function Shop({ service, shop }) {
-  const storageKey = `flexgoo.cart.${shop.slug}`
-  const [cart, setCart] = useState(() => {
-    try {
-      return JSON.parse(sessionStorage.getItem(storageKey)) || {}
-    } catch {
-      return {}
-    }
-  })
-
-  const change = (id, step) => {
-    const next = { ...cart, [id]: Math.max(0, (cart[id] || 0) + step) }
-    if (!next[id]) delete next[id]
-    setCart(next)
-    try {
-      sessionStorage.setItem(storageKey, JSON.stringify(next))
-    } catch {
-      // storage unavailable: the cart lasts while this page is open
-    }
-  }
-
-  const categories = [...new Set(shop.products.map(product => product.category || ''))]
-  const lines = shop.products.filter(product => cart[product.id])
-  const total = lines.reduce((sum, product) => sum + product.price * cart[product.id], 0)
+  if (!service) return <Navigate to="/" replace />
 
   return (
-    <div className="shop">
-      <Link className="back" to={`/services/${service.slug}`}>← {service.name}</Link>
-
-      <div className="shop-head">
-        <ShopLogo shop={shop} />
-        <div>
-          <h1>{shop.name}</h1>
-          <span className="muted">{shop.type}</span>
-        </div>
+    <section className="service">
+      <div className="service-intro">
+        <span className="sub">FLEXGOO SERVICES</span>
+        <h1>{service.name}</h1>
+        <p className="lead">{service.summary}</p>
       </div>
 
-      {shop.products.length === 0 ? (
-        <p className="card empty">Items from this business are not available yet.</p>
-      ) : (
-        <div className="shop-body">
-          <div>
-            {categories.map(category => (
-              <section className="menu-section" key={category}>
-                {category && <h2>{category}</h2>}
-                <ul className="products">
-                  {shop.products.filter(product => (product.category || '') === category).map(product => (
-                    <li className="card" key={product.id}>
-                      <b>{product.name}</b>
-                      <span className="muted">{money(product.price)}</span>
-                      {cart[product.id] ? (
-                        <div className="stepper">
-                          <button className="btn ghost sm" onClick={() => change(product.id, -1)} aria-label={`Remove one ${product.name}`}>−</button>
-                          <span>{cart[product.id]}</span>
-                          <button className="btn ghost sm" onClick={() => change(product.id, 1)} aria-label={`Add one ${product.name}`}>+</button>
-                        </div>
-                      ) : (
-                        <button className="btn ghost sm" onClick={() => change(product.id, 1)}>Add</button>
-                      )}
-                    </li>
-                  ))}
-                </ul>
-              </section>
-            ))}
+      {service.businesses?.length > 0 && (
+        <section className="service-section">
+          <div className="hd between">
+            <h2>Available businesses</h2>
+            <span className="pill">
+              {service.businesses.length} businesses
+            </span>
           </div>
 
-          <aside className="card cart">
-            <h2>Your order</h2>
-            {lines.length === 0 && <p className="muted">No items yet.</p>}
-            {lines.map(product => (
-              <div className="tot" key={product.id}>
-                <span>{cart[product.id]} × {product.name}</span>
-                <span>{money(product.price * cart[product.id])}</span>
+          <p className="muted">
+            Choose a business to explore its products and services.
+          </p>
+
+          <div className="businesses">
+            {service.businesses.map(shop => (
+              <Link
+                to={`/services/${service.slug}/${shop.slug}`}
+                className="card business-card"
+                key={shop.slug}
+              >
+                <ShopLogo shop={shop} />
+
+                <div className="business-info">
+                  <strong>{shop.name}</strong>
+                  <span className="sub">{shop.type}</span>
+                </div>
+
+                <span className="business-arrow">→</span>
+              </Link>
+            ))}
+          </div>
+        </section>
+      )}
+
+      {service.items?.length > 0 && (
+        <section className="service-section">
+          <h2>What you can send</h2>
+
+          <div className="service-items">
+            {service.items.map(item => (
+              <span className="pill" key={item}>{item}</span>
+            ))}
+          </div>
+        </section>
+      )}
+
+      {service.steps?.length > 0 && (
+        <section className="service-section">
+          <h2>How it works</h2>
+
+          <div className="service-steps">
+            {service.steps.map(([title, description], index) => (
+              <div className="card" key={title}>
+                <span className="pill">STEP {index + 1}</span>
+                <h3>{title}</h3>
+                <p className="muted">{description}</p>
               </div>
             ))}
-            <div className="tot cart-total">
-              <b>Subtotal</b>
-              <b>{money(total)}</b>
-            </div>
-            <button className="btn big" disabled>Checkout coming soon</button>
-          </aside>
-        </div>
+          </div>
+        </section>
       )}
-    </div>
+
+      {service.slug === 'parcel-delivery' && (
+        <section className="card service-cta">
+          <h2>Ready to send a parcel?</h2>
+          <p className="muted">
+            Book a pickup, select your delivery vehicle and track
+            your parcel from collection to arrival.
+          </p>
+          <Link to="/" className="btn">
+            Book a delivery →
+          </Link>
+        </section>
+      )}
+    </section>
   )
-}
-
-export default function ShopPage() {
-  const { slug, shopSlug } = useParams()
-  const service = services.find(item => item.slug === slug)
-  const shop = service?.businesses?.find(item => item.slug === shopSlug)
-
-  if (!shop) return <Navigate to={service ? `/services/${slug}` : '/'} replace />
-
-  // key resets the cart state when moving between shops
-  return <Shop key={shop.slug} service={service} shop={shop} />
 }
