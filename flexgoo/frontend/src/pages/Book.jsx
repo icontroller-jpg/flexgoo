@@ -240,15 +240,13 @@ export default function Book() {
                 aria-checked={active}
                 onClick={() => setForm({ ...form, vehicle: key })}
                 style={{
-                  background: 'none',
-                  border: 'none',
-                  color: 'inherit',
-                  font: 'inherit',
-                  cursor: 'pointer',
-                  width: 130,
-                  padding: 0,
-                  textAlign: 'center',
-                }}
+                    display: 'flex',
+                    flexWrap: 'wrap',
+                    justifyContent: 'center',
+                    alignItems: 'flex-start',
+                    gap: 20,
+                    marginTop: 18
+                  }}
               >
                 <span
                   style={{
