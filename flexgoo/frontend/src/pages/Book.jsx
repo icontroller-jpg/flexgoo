@@ -5,7 +5,7 @@ import { createOrder } from '../api/orders.js'
 
 // Put a photo URL here (e.g. '/hero.jpg') to get a Porter-style image hero.
 // Leave empty to keep the plain tinted hero in your own colours.
-const HERO_IMAGE = ''
+const HERO_IMAGE = '/flexgoo-hero.png'
 
 const CITIES = [
   'Harare',
