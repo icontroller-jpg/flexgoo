@@ -1,9 +1,19 @@
 import { useEffect, useState } from 'react'
 import { NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom'
 import { useAuth } from '../context/AuthContext.jsx'
+import { services } from '../api/services.js'
 
 const MOBILE_QUERY = '(max-width: 850px)'
 const isMobile = () => window.matchMedia(MOBILE_QUERY).matches
+
+const STORAGE_KEY = 'flexgoo.sidebarOpen'
+const savedOpen = () => {
+  try {
+    return localStorage.getItem(STORAGE_KEY) !== 'false'
+  } catch {
+    return true
+  }
+}
 
 const icons = {
   home: <><path d="m3 10 9-7 9 7" /><path d="M5 9v12h14V9" /><path d="M9 21v-7h6v7" /></>,
@@ -15,6 +25,12 @@ const icons = {
   help: <><circle cx="12" cy="12" r="9" /><path d="M9.5 9a2.5 2.5 0 1 1 4.3 1.7c-1.1 1-1.8 1.4-1.8 3" /><path d="M12 17h.01" /></>,
   logout: <><path d="M10 17l5-5-5-5" /><path d="M15 12H3" /><path d="M12 3h7a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-7" /></>,
   close: <><path d="m18 6-12 12" /><path d="m6 6 12 12" /></>,
+  panel: <><rect x="3" y="4" width="18" height="16" rx="2" /><path d="M9 4v16" /></>,
+  login: <><path d="m10 17 5-5-5-5" /><path d="M15 12H3" /><path d="M15 3h4a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-4" /></>,
+  food: <><path d="M3 12h18a9 9 0 0 1-18 0Z" /><path d="M9 4v4" /><path d="M15 4v4" /></>,
+  medicine: <><rect x="3" y="3" width="18" height="18" rx="4" /><path d="M12 8v8" /><path d="M8 12h8" /></>,
+  retail: <><path d="M5 8h14l-1 13H6L5 8Z" /><path d="M9 10V7a3 3 0 0 1 6 0v3" /></>,
+  send: <><path d="m21 3-7 18-3-8-8-3 18-7Z" /><path d="m11 13 10-10" /></>,
   menu: <><path d="M4 7h16" /><path d="M4 12h16" /><path d="M4 17h16" /></>,
 }
 
@@ -36,14 +52,8 @@ function Icon({ name, size = 18 }) {
   )
 }
 
-const services = [
-  'Food & groceries',
-  'Medicine & pharmacy',
-  'Retail & e-commerce',
-  'Parcel delivery',
-]
-
 const titles = [
+  ...services.map(service => [`/services/${service.slug}`, service.name]),
   ['/admin', 'Dispatch'],
   ['/track', 'Track delivery'],
   ['/parcels', 'My parcels'],
@@ -57,6 +67,7 @@ function MenuLink({ to, icon, children, end = false, onClick }) {
       to={to}
       end={end}
       onClick={onClick}
+      title={children}
       className={({ isActive }) => `side-link ${isActive ? 'active' : ''}`}
     >
       <Icon name={icon} />
@@ -69,17 +80,36 @@ export default function Layout() {
   const { user, logout } = useAuth()
   const { pathname } = useLocation()
   const navigate = useNavigate()
-  const [sidebarOpen, setSidebarOpen] = useState(() => !isMobile())
+  const [sidebarOpen, setSidebarOpen] = useState(() => !isMobile() && savedOpen())
 
   // Reset the sidebar when the window crosses the mobile breakpoint
   useEffect(() => {
     const query = window.matchMedia(MOBILE_QUERY)
-    const sync = event => setSidebarOpen(!event.matches)
+    const sync = event => setSidebarOpen(!event.matches && savedOpen())
     query.addEventListener('change', sync)
     return () => query.removeEventListener('change', sync)
   }, [])
 
   const closeSidebar = () => setSidebarOpen(false)
+  const toggleSidebar = () => {
+    const next = !sidebarOpen
+    setSidebarOpen(next)
+    if (isMobile()) return
+    try {
+      localStorage.setItem(STORAGE_KEY, String(next))
+    } catch {
+      // storage unavailable: the choice lasts for this visit only
+    }
+  }
+
+  // Escape closes the mobile drawer
+  useEffect(() => {
+    const onKey = event => {
+      if (event.key === 'Escape' && isMobile()) setSidebarOpen(false)
+    }
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  }, [])
   // After navigating, close only on mobile, where the sidebar covers the page
   const closeOnMobile = () => {
     if (isMobile()) closeSidebar()
@@ -114,8 +144,14 @@ export default function Layout() {
           <NavLink to="/" className="sidebar-brand" onClick={closeOnMobile}>
             Flex<span>Goo</span>
           </NavLink>
-          <button className="sidebar-close" onClick={closeSidebar} aria-label="Close sidebar">
-            <Icon name="close" />
+          <button
+            className="sidebar-toggle"
+            onClick={toggleSidebar}
+            aria-label={sidebarOpen ? 'Collapse sidebar' : 'Expand sidebar'}
+            aria-expanded={sidebarOpen}
+            title={sidebarOpen ? 'Collapse sidebar' : 'Expand sidebar'}
+          >
+            <Icon name="panel" />
           </button>
         </div>
 
@@ -134,22 +170,29 @@ export default function Layout() {
               <MenuLink to="/admin" icon="dispatch" onClick={closeOnMobile}>Dispatch</MenuLink>
             )}
 
-            <button className="side-link" onClick={requireLogin}>
+            <button className="side-link" onClick={requireLogin} title="For business">
               <Icon name="business" />
               <span>For business</span>
             </button>
           </nav>
 
-          <div className="sidebar-section">
+          <nav className="sidebar-section" aria-label="Services">
             <p className="sidebar-heading">Services</p>
-            <ul className="sidebar-services">
-              {services.map(service => <li key={service}>{service}</li>)}
-            </ul>
-          </div>
+            {services.map(service => (
+              <MenuLink
+                key={service.slug}
+                to={`/services/${service.slug}`}
+                icon={service.icon}
+                onClick={closeOnMobile}
+              >
+                {service.name}
+              </MenuLink>
+            ))}
+          </nav>
         </div>
 
         <div className="sidebar-footer">
-          <a className="side-link" href="mailto:support@flexgoo.com">
+          <a className="side-link" href="mailto:support@flexgoo.com" title="Help & support">
             <Icon name="help" />
             <span>Help & support</span>
           </a>
@@ -171,8 +214,9 @@ export default function Layout() {
               </button>
             </div>
           ) : (
-            <button className="sidebar-login-button" onClick={requireLogin}>
-              Sign in or register
+            <button className="sidebar-login-button" onClick={requireLogin} title="Sign in or register">
+              <Icon name="login" size={16} />
+              <span>Sign in or register</span>
             </button>
           )}
         </div>
@@ -180,12 +224,7 @@ export default function Layout() {
 
       <div className="flexgoo-main">
         <header className="main-topbar">
-          <button
-            className="sidebar-toggle"
-            onClick={() => setSidebarOpen(open => !open)}
-            aria-label={sidebarOpen ? 'Close sidebar' : 'Open sidebar'}
-            aria-expanded={sidebarOpen}
-          >
+          <button className="menu-button" onClick={toggleSidebar} aria-label="Open sidebar">
             <Icon name="menu" size={20} />
           </button>
           <strong className="page-title">{title}</strong>
