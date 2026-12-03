@@ -3,7 +3,10 @@ import { Link } from 'react-router-dom'
 import { VEHICLES, toZig } from '../lib/pricing.js'
 import { createOrder } from '../api/orders.js'
 
-const TOTAL_STEPS = 3
+// Put a photo URL here (e.g. '/hero.jpg') to get a Porter-style image hero.
+// Leave empty to keep the plain tinted hero in your own colours.
+const HERO_IMAGE = ''
+
 const CITIES = [
   'Harare',
   'Bulawayo',
@@ -30,53 +33,102 @@ const PERKS = [
   { title: 'Cash on delivery', text: 'Have the rider collect cash from the receiver.' },
 ]
 
-function validate(step, form) {
-  if (step === 0 && !form.city) return 'Choose your city to continue.'
-  if (step === 0 && !form.pickup.trim()) return 'Enter the pickup location to continue.'
-  if (step === 0 && !form.dropoff.trim()) return 'Enter the drop-off location to continue.'
-  if (step === 1 && form.phone.replace(/\D/g, '').length < 9)
-    return 'Enter a valid receiver phone number.'
-  if (step === 2 && form.cod !== '' && (Number.isNaN(Number(form.cod)) || Number(form.cod) < 0))
+function validate(form) {
+  if (!form.city) return 'Choose your city to continue.'
+  if (!form.pickup.trim()) return 'Enter the pickup address to continue.'
+  if (!form.dropoff.trim()) return 'Enter the drop address to continue.'
+  if (form.phone.replace(/\D/g, '').length < 9) return 'Enter a valid receiver phone number.'
+  if (form.cod !== '' && (Number.isNaN(Number(form.cod)) || Number(form.cod) < 0))
     return 'Cash to collect must be zero or more.'
   return ''
 }
 
-const grid = (min) => ({
+const grid = (min, gap = 14) => ({
   display: 'grid',
   gridTemplateColumns: `repeat(auto-fit, minmax(${min}px, 1fr))`,
-  gap: 14,
+  gap,
 })
 
+const svgProps = {
+  width: 64,
+  height: 64,
+  viewBox: '0 0 64 64',
+  fill: 'none',
+  stroke: 'currentColor',
+  strokeWidth: 3,
+  strokeLinecap: 'round',
+  strokeLinejoin: 'round',
+  'aria-hidden': true,
+}
+
+function VehicleIcon({ kind }) {
+  if (kind === 'scooter') {
+    return (
+      <svg {...svgProps}>
+        <circle cx="14" cy="47" r="7" />
+        <circle cx="50" cy="47" r="7" />
+        <path d="M14 47h18l7-17h8l3 17" />
+        <path d="M39 30l-2-12h10" />
+        <path d="M24 36h12" />
+      </svg>
+    )
+  }
+  if (kind === 'trike') {
+    return (
+      <svg {...svgProps}>
+        <rect x="5" y="18" width="30" height="24" rx="2" />
+        <path d="M35 26h12l9 10v6H35" />
+        <circle cx="14" cy="47" r="6" />
+        <circle cx="28" cy="47" r="6" />
+        <circle cx="49" cy="47" r="6" />
+      </svg>
+    )
+  }
+  return (
+    <svg {...svgProps}>
+      <path d="M8 22l24-10 24 10v24L32 56 8 46z" />
+      <path d="M8 22l24 10 24-10M32 32v24" />
+    </svg>
+  )
+}
+
+const citySelect = {
+  border: 'none',
+  background: 'transparent',
+  width: 'auto',
+  padding: '0 4px',
+  margin: 0,
+  font: 'inherit',
+  fontWeight: 700,
+  color: 'inherit',
+  cursor: 'pointer',
+}
+
 export default function Book() {
-  const [step, setStep] = useState(0)
   const [form, setForm] = useState(EMPTY)
+  const [open, setOpen] = useState(false)
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
   const [order, setOrder] = useState(null)
-  const inputRef = useRef(null)
-  const firstRender = useRef(true)
+  const pickupRef = useRef(null)
 
   useEffect(() => {
-    if (firstRender.current) {
-      firstRender.current = false
-      return
-    }
-    inputRef.current?.focus()
-  }, [step])
+    if (open) pickupRef.current?.focus()
+  }, [open])
 
   const set = (field) => (e) => setForm({ ...form, [field]: e.target.value })
-  const fee = VEHICLES[form.vehicle].fee // display only: the server sets the real fee
+  const vehicle = VEHICLES[form.vehicle]
+  const fee = vehicle.fee // display only: the server sets the real fee
 
   // The order API has no city field, so the city is stored as part of each address.
   const withCity = (place) => `${place.trim()}, ${form.city}`
 
   async function handleSubmit(e) {
     e.preventDefault()
-    const problem = validate(step, form)
+    if (!open) return setOpen(true)
+    const problem = validate(form)
     if (problem) return setError(problem)
     setError('')
-
-    if (step < TOTAL_STEPS - 1) return setStep(step + 1)
 
     setBusy(true)
     try {
@@ -88,8 +140,8 @@ export default function Book() {
         cod: form.cod === '' ? 0 : Number(form.cod),
       })
       setOrder(created)
-      setForm({ ...EMPTY, city: form.city }) // remember the city for the next booking
-      setStep(0)
+      setForm({ ...EMPTY, city: form.city, vehicle: form.vehicle }) // keep city and vehicle for the next booking
+      setOpen(false)
     } catch (ex) {
       setError(ex.message)
     } finally {
@@ -109,7 +161,7 @@ export default function Book() {
   const FAQ = [
     {
       q: 'How do I book a delivery?',
-      a: 'Choose your city, enter your pickup and drop-off, add the receiver’s phone number, choose a vehicle and tap Book delivery. You get a tracking code straight away.',
+      a: 'Choose your city and vehicle, tap Book a delivery, enter the pickup and drop addresses and the receiver’s phone number, then confirm. You get a tracking code straight away.',
     },
     {
       q: 'How much does it cost?',
@@ -125,149 +177,207 @@ export default function Book() {
     },
   ]
 
+  const heroStyle = HERO_IMAGE
+    ? {
+        backgroundImage: `linear-gradient(90deg, rgba(0,0,0,.65), rgba(0,0,0,.15)), url(${HERO_IMAGE})`,
+        backgroundSize: 'cover',
+        backgroundPosition: 'center',
+        color: '#fff',
+      }
+    : {
+        background:
+          'linear-gradient(135deg, color-mix(in srgb, currentColor 12%, transparent), transparent)',
+      }
+
   return (
     <section>
       {/* Hero */}
-      <h1>Your parcel, delivered today</h1>
-      <p className="lead">
-        Book a rider in under a minute. Get a tracking code you can share on WhatsApp.
-      </p>
+      <div style={{ ...heroStyle, borderRadius: 16, padding: '56px 28px 110px' }}>
+        <h1 style={{ margin: 0, fontSize: 'clamp(2rem, 6vw, 3.4rem)', lineHeight: 1.1 }}>
+          <span style={{ fontWeight: 400 }}>Your parcel,</span>
+          <br />
+          <span style={{ fontWeight: 800 }}>Our riders.</span>
+        </h1>
+        <p className="lead" style={{ marginTop: 14, maxWidth: 520, color: 'inherit' }}>
+          Fixed fees, live tracking and a delivery photo. Share your code on WhatsApp.
+        </p>
+      </div>
 
-      <div className="grid two">
-        {/* Booking card */}
-        <form className="card" onSubmit={handleSubmit} noValidate>
-          <div className="prog">
-            <div className="track">
-              <div style={{ width: `${((step + 1) / TOTAL_STEPS) * 100}%` }} />
-            </div>
-            <span className="muted">Step {step + 1} of {TOTAL_STEPS}</span>
-          </div>
+      {/* Booking card overlapping the hero */}
+      <form
+        className="card"
+        onSubmit={handleSubmit}
+        noValidate
+        style={{ position: 'relative', marginTop: -64, marginLeft: 12, marginRight: 12 }}
+      >
+        <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+          <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+            strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+            <path d="M12 22s7-6.2 7-12a7 7 0 1 0-14 0c0 5.8 7 12 7 12z" />
+            <circle cx="12" cy="10" r="2.5" />
+          </svg>
+          <span>City:</span>
+          <select aria-label="City" value={form.city} onChange={set('city')} style={citySelect}>
+            {CITIES.map((c) => (
+              <option key={c} value={c}>{c}</option>
+            ))}
+          </select>
+        </div>
 
-          {step === 0 && (
-            <>
-              <span className="q">Where is the parcel going?</span>
-
-              <label htmlFor="city" className="plain" style={{ display: 'block', marginTop: 8 }}>
-                City
-              </label>
-              <select id="city" ref={inputRef} value={form.city} onChange={set('city')}
-                style={{ width: '100%' }}>
-                {CITIES.map((c) => (
-                  <option key={c} value={c}>{c}</option>
-                ))}
-              </select>
-
-              <div style={{ display: 'flex', gap: 12, alignItems: 'stretch', marginTop: 14 }}>
-                <div
-                  aria-hidden="true"
-                  style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', paddingTop: 34, paddingBottom: 14 }}
+        {/* Vehicle tiles + call-to-action tile */}
+        <div
+          role="radiogroup"
+          aria-label="Vehicle"
+          style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'flex-start', gap: 20, marginTop: 18 }}
+        >
+          {Object.entries(VEHICLES).map(([key, v]) => {
+            const active = form.vehicle === key
+            return (
+              <button
+                key={key}
+                type="button"
+                role="radio"
+                aria-checked={active}
+                onClick={() => setForm({ ...form, vehicle: key })}
+                style={{
+                  background: 'none',
+                  border: 'none',
+                  color: 'inherit',
+                  font: 'inherit',
+                  cursor: 'pointer',
+                  width: 130,
+                  padding: 0,
+                  textAlign: 'center',
+                }}
+              >
+                <span
+                  style={{
+                    display: 'grid',
+                    placeItems: 'center',
+                    height: 110,
+                    borderRadius: 16,
+                    background: 'color-mix(in srgb, currentColor 7%, transparent)',
+                    outline: active ? '3px solid currentColor' : '3px solid transparent',
+                    outlineOffset: -3,
+                  }}
                 >
-                  <span style={{ width: 12, height: 12, borderRadius: '50%', background: 'currentColor' }} />
-                  <span style={{ flex: 1, width: 0, borderLeft: '2px dashed currentColor', opacity: 0.4, margin: '4px 0' }} />
-                  <span style={{ width: 12, height: 12, border: '2px solid currentColor' }} />
-                </div>
-                <div style={{ flex: 1, minWidth: 0 }}>
-                  <label htmlFor="pickup" className="plain">Pickup location</label>
-                  <input id="pickup" value={form.pickup} onChange={set('pickup')}
-                    placeholder="Street, suburb or landmark" autoComplete="off" />
-                  <label htmlFor="dropoff" className="plain" style={{ marginTop: 12, display: 'block' }}>
-                    Drop location
-                  </label>
-                  <input id="dropoff" value={form.dropoff} onChange={set('dropoff')}
-                    placeholder="Street, suburb or landmark" autoComplete="off" />
-                </div>
-              </div>
-            </>
-          )}
-
-          {step === 1 && (
-            <>
-              <label htmlFor="phone" className="q">Receiver’s phone number</label>
-              <p className="muted recap">
-                From {form.pickup}, {form.city}<br />To {form.dropoff}, {form.city}
-              </p>
-              <input id="phone" ref={inputRef} type="tel" inputMode="tel" value={form.phone}
-                onChange={set('phone')} placeholder="+263 77 123 4567" />
-            </>
-          )}
-
-          {step === 2 && (
-            <>
-              <span className="q">Choose a vehicle</span>
-              <p className="muted recap">
-                From {form.pickup}, {form.city}<br />To {form.dropoff}, {form.city}<br />Receiver {form.phone}
-              </p>
-              <div className="vehs">
-                {Object.entries(VEHICLES).map(([key, v]) => (
-                  <label key={key} className="veh">
-                    <input type="radio" name="vehicle" value={key}
-                      checked={form.vehicle === key} onChange={set('vehicle')} />
-                    <b>{v.label}</b>
-                    <span>{v.note}</span>
-                    <strong style={{ display: 'block', marginTop: 4 }}>
-                      ${v.fee} · ZiG {toZig(v.fee)}
-                    </strong>
-                  </label>
-                ))}
-              </div>
-              <label htmlFor="cod" className="plain" style={{ marginTop: 14 }}>
-                Cash to collect from the receiver, USD (optional)
-              </label>
-              <input id="cod" type="number" min="0" step="0.5" inputMode="decimal"
-                value={form.cod} onChange={set('cod')} placeholder="0" />
-              <div className="price">
-                <span>Delivery fee</span>
-                <strong>${fee} · ZiG {toZig(fee)}</strong>
-              </div>
-            </>
-          )}
-
-          <div className="row nav2">
-            {step > 0 && (
-              <button type="button" className="btn ghost" onClick={() => { setError(''); setStep(step - 1) }}>
-                Back
+                  <VehicleIcon kind={key} />
+                </span>
+                <b style={{ display: 'block', marginTop: 8 }}>{v.label}</b>
+                <span className="muted" style={{ fontSize: '0.85rem' }}>
+                  ${v.fee} · ZiG {toZig(v.fee)}
+                </span>
               </button>
-            )}
-            <button type="submit" className="btn" style={{ flex: 1 }} disabled={busy}>
-              {step === TOTAL_STEPS - 1 ? (busy ? 'Booking…' : 'Book delivery') : 'Next'}
-            </button>
-          </div>
-          <div className="err" role="alert">{error}</div>
-        </form>
+            )
+          })}
 
-        {/* Right column: booked confirmation, or the perks */}
-        <div>
-          {order ? (
-            <div className="card ok">
-              <span className="pill">Booked</span>
-              <div className="code">{order.code}</div>
-              <p className="muted">
-                {VEHICLES[order.vehicle].label} · ${order.fee} · ZiG {toZig(order.fee)}.
-                Save this code to track your parcel.
-              </p>
-              <div className="row">
-                <a className="btn" href={waLink} target="_blank" rel="noopener noreferrer">Share on WhatsApp</a>
-                <Link className="btn ghost" to={`/track/${order.code}`}>Track it</Link>
-              </div>
-            </div>
-          ) : (
-            <div className="card">
-              <h2>Why send with FlexGoo</h2>
-              <div style={{ display: 'grid', gap: 12, marginTop: 8 }}>
-                {PERKS.map((p) => (
-                  <div key={p.title}>
-                    <b>{p.title}</b>
-                    <p className="muted" style={{ margin: '2px 0 0' }}>{p.text}</p>
-                  </div>
-                ))}
-              </div>
-            </div>
+          {!open && (
+            <button
+              type="button"
+              className="btn"
+              onClick={() => setOpen(true)}
+              style={{
+                width: 150,
+                height: 110,
+                display: 'flex',
+                flexDirection: 'column',
+                alignItems: 'flex-start',
+                justifyContent: 'space-between',
+                textAlign: 'left',
+                padding: 16,
+                borderRadius: 14,
+              }}
+            >
+              <span style={{ fontWeight: 800, fontSize: '1.1rem', lineHeight: 1.2 }}>
+                Book a<br />delivery
+              </span>
+              <span style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: '0.8rem' }}>
+                takes ~1 min
+                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                  strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                  <path d="M5 12h14M13 6l6 6-6 6" />
+                </svg>
+              </span>
+            </button>
           )}
         </div>
+
+        <p className="muted" style={{ margin: '12px 0 0' }}>{vehicle.note}</p>
+
+        {/* Details: shown after tapping the call-to-action tile */}
+        {open && (
+          <div style={{ marginTop: 18 }}>
+            <div style={{ ...grid(170, 16), alignItems: 'end' }}>
+              <div>
+                <label htmlFor="pickup" className="plain">Pickup Address <span aria-hidden="true">*</span></label>
+                <input id="pickup" ref={pickupRef} value={form.pickup} onChange={set('pickup')}
+                  placeholder="Sending from" autoComplete="off" />
+              </div>
+              <div>
+                <label htmlFor="dropoff" className="plain">Drop Address <span aria-hidden="true">*</span></label>
+                <input id="dropoff" value={form.dropoff} onChange={set('dropoff')}
+                  placeholder="Sending to" autoComplete="off" />
+              </div>
+              <div>
+                <label htmlFor="phone" className="plain">Receiver Phone <span aria-hidden="true">*</span></label>
+                <input id="phone" type="tel" inputMode="tel" value={form.phone}
+                  onChange={set('phone')} placeholder="+263 77 123 4567" />
+              </div>
+              <div>
+                <label htmlFor="cod" className="plain">Cash to collect, USD</label>
+                <input id="cod" type="number" min="0" step="0.5" inputMode="decimal"
+                  value={form.cod} onChange={set('cod')} placeholder="Optional" />
+              </div>
+            </div>
+
+            <div className="price" style={{ marginTop: 14 }}>
+              <span>Delivery fee</span>
+              <strong>${fee} · ZiG {toZig(fee)}</strong>
+            </div>
+
+            <div className="row nav2">
+              <button type="button" className="btn ghost"
+                onClick={() => { setError(''); setOpen(false) }}>
+                Back
+              </button>
+              <button type="submit" className="btn" style={{ flex: 1 }} disabled={busy}>
+                {busy ? 'Booking…' : 'Book delivery'}
+              </button>
+            </div>
+          </div>
+        )}
+
+        <div className="err" role="alert">{error}</div>
+      </form>
+
+      {/* Booked confirmation */}
+      {order && (
+        <div className="card ok" style={{ marginTop: 20 }}>
+          <span className="pill">Booked</span>
+          <div className="code">{order.code}</div>
+          <p className="muted">
+            {VEHICLES[order.vehicle].label} · ${order.fee} · ZiG {toZig(order.fee)}.
+            Save this code to track your parcel.
+          </p>
+          <div className="row">
+            <a className="btn" href={waLink} target="_blank" rel="noopener noreferrer">Share on WhatsApp</a>
+            <Link className="btn ghost" to={`/track/${order.code}`}>Track it</Link>
+          </div>
+        </div>
+      )}
+
+      {/* Perks */}
+      <div style={{ ...grid(200), marginTop: 40 }}>
+        {PERKS.map((p) => (
+          <div key={p.title} className="card">
+            <b>{p.title}</b>
+            <p className="muted" style={{ margin: '4px 0 0' }}>{p.text}</p>
+          </div>
+        ))}
       </div>
 
       {/* How it works */}
-      <h2 style={{ marginTop: 40 }}>How it works</h2>
+      <h2 id="how" style={{ marginTop: 40 }}>How it works</h2>
       <div style={grid(200)}>
         {HOW_IT_WORKS.map((s) => (
           <div key={s.n} className="card">
